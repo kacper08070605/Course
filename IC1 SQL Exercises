@@ -36,3 +36,36 @@ round(avg(daily_revenue) over (
 order by day rows between 6 preceding and current row),2) as avg_7d
 from daily_report
 order by day
+
+--1.6
+with recursive mentees as (
+	select 
+	id,
+	name,
+	mentor_id,
+	1 as depth,
+	array[1, id] as id_path
+	from authors 
+	where mentor_id = 1
+
+union all 
+
+	select 
+	a.id,
+	a.name,
+	a.mentor_id,
+	m.depth + 1,
+	m.id_path || a.id
+	from authors a
+	join mentees m 
+	on a.mentor_id = m.id
+	where not (a.id = any(m.id_path))
+)
+
+select 
+id,
+name,
+depth, 
+id_path
+from mentees 
+order by depth, id
