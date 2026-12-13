@@ -102,3 +102,70 @@ Planning:
   Buffers: shared hit=14 read=1
 Planning Time: 0.245 ms
 Execution Time: 0.064 ms
+
+
+--HW 1.1
+with first_customer_transaction as (
+	select 
+	customer_id,
+	min(placed_at) as first_order
+	from orders 
+	where status = 'paid'
+	group by customer_id
+),
+cohort_name as (
+	select
+	count(customer_id) num_of_customers,
+	date_trunc('month', first_order) cohort_month
+	from first_customer_transaction
+	group by date_trunc('month', first_order)
+),
+calendar_months as (
+	select generate_series(
+	0,
+	5
+	) as month_offset
+),
+purchase_and_cohort_month as (
+	select distinct 
+	o.customer_id,
+	date_trunc('month', o.placed_at) purchase_month,
+	date_trunc('month', f.first_order) cohort_month
+	from orders o 
+	join first_customer_transaction f
+	on o.customer_id = f.customer_id 
+	where o.status = 'paid'
+),
+distinct_purchase_per_month as (
+	select
+	pacm.customer_id,
+    pacm.cohort_month,
+    (EXTRACT(YEAR FROM pacm.purchase_month) * 12 +
+    EXTRACT(MONTH FROM pacm.purchase_month)) - 
+    (EXTRACT(YEAR FROM pacm.cohort_month) * 12 +
+    EXTRACT(MONTH FROM pacm.cohort_month)) month_offset
+    from purchase_and_cohort_month pacm
+),
+percent_purchase as (
+	select
+	cn.cohort_month,
+	cn.num_of_customers,
+	cm.month_offset,
+	count(distinct dppm.customer_id) as purchase_per_month,
+	count(distinct dppm.customer_id)/cn.num_of_customers * 100.0 retention
+	from cohort_name cn 
+	cross join calendar_months cm 
+	left join distinct_purchase_per_month dppm 
+	on cn.cohort_month = dppm.cohort_month 
+	and cm.month_offset = dppm.month_offset 
+	group by 
+	cn.cohort_month, cn.num_of_customers, cm.month_offset
+)
+	
+select 
+cohort_month,
+num_of_customers,
+month_offset,
+coalesce(retention, 0) as retention
+from percent_purchase
+order by cohort_month, month_offset
