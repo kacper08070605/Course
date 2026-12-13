@@ -69,3 +69,36 @@ depth,
 id_path
 from mentees 
 order by depth, id
+
+
+--1.7
+Dodane 100 tys zamówień i 50 zamówień, dla customer = 1.
+indexy usunięte
+Wynik explain (analyze, buffers)
+Limit  (cost=2021.60..2021.65 rows=20 width=23) (actual time=6.539..6.543 rows=20.00 loops=1)
+  Buffers: shared hit=770
+  ->  Sort  (cost=2021.60..2021.75 rows=60 width=23) (actual time=6.538..6.540 rows=20.00 loops=1)
+        Sort Key: placed_at DESC
+        Sort Method: top-N heapsort  Memory: 27kB
+        Buffers: shared hit=770
+        ->  Seq Scan on orders  (cost=0.00..2020.00 rows=60 width=23) (actual time=0.017..6.509 rows=50.00 loops=1)
+              Filter: (customer_id = 1)
+              Rows Removed by Filter: 99950
+              Buffers: shared hit=770
+Planning:
+  Buffers: shared hit=23
+Planning Time: 0.250 ms
+Execution Time: 6.571 ms
+
+utworzony nowy index idx_orders_customer_placed
+Wynik explain (analyze, buffers)
+Limit  (cost=0.42..78.98 rows=20 width=23) (actual time=0.046..0.051 rows=20.00 loops=1)
+  Buffers: shared hit=1 read=3
+  ->  Index Scan using idx_orders_customer_placed on orders  (cost=0.42..263.61 rows=67 width=23) (actual time=0.045..0.048 rows=20.00 loops=1)
+        Index Cond: (customer_id = 1)
+        Index Searches: 1
+        Buffers: shared hit=1 read=3
+Planning:
+  Buffers: shared hit=14 read=1
+Planning Time: 0.245 ms
+Execution Time: 0.064 ms
